@@ -26,10 +26,13 @@ export async function scrapeCapterraReviews(url: string, maxReviews = 10): Promi
         validateStatus: (status) => status < 500,
       });
 
-    const $ = cheerio.load(response.data);
-    const reviews: Review[] = [];
+      const $ = cheerio.load(response.data);
+      const reviews: Review[] = [];
 
-    $('[data-testid="review-card"], .review-card, .review').each((index, element) => {
+      console.log('HTML length:', response.data.length);
+      console.log('Found review containers:', $('[data-testid="review-card"]').length, $('.review-card').length, $('.review').length);
+
+      $('[data-testid="review-card"], .review-card, .review, [itemprop="review"]').each((index, element) => {
       if (index >= maxReviews) return false;
 
       const $element = $(element);
@@ -61,12 +64,14 @@ export async function scrapeCapterraReviews(url: string, maxReviews = 10): Promi
                   $element.find('time').text().trim() ||
                   '';
 
-      const verified = $element.find('[data-testid="verified-badge"]').length > 0 ||
-                      $element.find('.verified').length > 0 ||
-                      $element.text().includes('Verified') ||
-                      $element.text().includes('verified');
+        const verified = $element.find('[data-testid="verified-badge"]').length > 0 ||
+                        $element.find('.verified').length > 0 ||
+                        $element.text().includes('Verified') ||
+                        $element.text().includes('verified');
 
-      if (content && content.length > 10) {
+        console.log('Review:', { author, rating, title: title?.substring(0, 30), contentLength: content.length });
+
+        if (content && content.length > 10) {
         reviews.push({
           author,
           rating,

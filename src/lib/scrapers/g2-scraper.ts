@@ -26,51 +26,52 @@ export async function scrapeG2Reviews(url: string, maxReviews = 10): Promise<Scr
         validateStatus: (status) => status < 500,
       });
 
-    const $ = cheerio.load(response.data);
-    const reviews: Review[] = [];
+      const $ = cheerio.load(response.data);
+      const reviews: Review[] = [];
 
-    $('.paper.paper--white.paper--box').each((index, element) => {
-      if (index >= maxReviews) return false;
+      console.log('HTML length:', response.data.length);
+      console.log('Found review containers:', $('[itemprop="review"]').length);
 
-      const $element = $(element);
-      
-      const author = $element.find('.mt-4th').first().text().trim() || 
-                     $element.find('[itemprop="author"]').text().trim() ||
-                     'Anonymous';
-      
-      const ratingElement = $element.find('.stars').attr('class') || 
-                           $element.find('[class*="stars"]').attr('class') ||
-                           '';
-      const ratingMatch = ratingElement.match(/stars-(\d+)/);
-      const rating = ratingMatch ? parseInt(ratingMatch[1]) / 2 : 0;
-      
-      const title = $element.find('.mt-4th.fw-semibold').text().trim() ||
-                   $element.find('h3').text().trim() ||
-                   $element.find('[itemprop="name"]').text().trim();
-      
-      const content = $element.find('.formatted-text').text().trim() ||
-                     $element.find('[itemprop="reviewBody"]').text().trim() ||
-                     $element.find('p').first().text().trim();
-      
-      const date = $element.find('time').text().trim() ||
-                  $element.find('[itemprop="datePublished"]').attr('content') ||
-                  '';
+      $('[itemprop="review"]').each((index, element) => {
+        if (index >= maxReviews) return false;
 
-      const verified = $element.find('.verified').length > 0 ||
-                      $element.text().includes('Verified') ||
-                      $element.text().includes('verified');
+        const $element = $(element);
+        
+        const author = $element.find('[itemprop="author"] [itemprop="name"]').text().trim() || 
+                       $element.find('.reviewer-name').text().trim() ||
+                       'Anonymous';
+        
+        const ratingValue = $element.find('[itemprop="ratingValue"]').attr('content') ||
+                           $element.find('[itemprop="ratingValue"]').text().trim();
+        const rating = ratingValue ? parseFloat(ratingValue) : 0;
+        
+        const title = $element.find('[itemprop="name"]').first().text().trim() ||
+                     $element.find('h3').text().trim();
+        
+        const content = $element.find('[itemprop="reviewBody"]').text().trim() ||
+                       $element.find('.review-text').text().trim() ||
+                       $element.find('p').first().text().trim();
+        
+        const date = $element.find('[itemprop="datePublished"]').attr('content') ||
+                    $element.find('time').text().trim() ||
+                    '';
 
-      if (content && content.length > 10) {
-        reviews.push({
-          author,
-          rating,
-          title: title || undefined,
-          content,
-          date: date || undefined,
-          verified,
-        });
-      }
-    });
+        const verified = $element.find('[data-verified="true"]').length > 0 ||
+                        $element.text().toLowerCase().includes('verified');
+
+        console.log('Review:', { author, rating, title: title?.substring(0, 30), contentLength: content.length });
+
+        if (content && content.length > 10) {
+          reviews.push({
+            author,
+            rating,
+            title: title || undefined,
+            content,
+            date: date || undefined,
+            verified,
+          });
+        }
+      });
 
     return {
       success: true,
